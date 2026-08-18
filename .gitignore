@@ -1,0 +1,23 @@
+.venv/
+venv/
+env/
+ENV/
+.python_base/
+
+# Python cache & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Data & Output directories
+captures/
+uploads/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

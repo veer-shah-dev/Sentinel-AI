@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SENTINEL-AI | COMMAND CONSOLE</title>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00f3ff; /* Neon Cyan */
+            --danger: #ff003c;  /* Neon Red */
+            --bg: #050505;      /* Deep Black */
+            --glass: rgba(0, 243, 255, 0.1);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--primary);
+            font-family: 'Share Tech Mono', monospace;
+            margin: 0;
+            padding: 20px;
+            overflow: hidden;
+            height: 100vh;
+            box-sizing: border-box;
+            background-image: 
+                linear-gradient(rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+            background-size: 30px 30px; /* Grid effect */
+        }
+
+        /* --- LAYOUT GRID --- */
+        .grid-container {
+            display: grid;
+            grid-template-columns: 3fr 1fr; /* 75% Video, 25% Data */
+            grid-template-rows: 60px 1fr;
+            gap: 20px;
+            height: 95vh;
+        }
+
+        /* --- HEADER --- */
+        .header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 10px;
+            text-shadow: 0 0 10px var(--primary);
+        }
+        .header h1 { margin: 0; letter-spacing: 5px; font-size: 2em; }
+        .live-tag {
+            background: var(--danger);
+            color: white;
+            padding: 5px 15px;
+            font-weight: bold;
+            animation: pulse 1s infinite;
+        }
+
+        /* --- VIDEO PANEL --- */
+        .video-panel {
+            position: relative;
+            border: 2px solid var(--primary);
+            box-shadow: 0 0 20px var(--glass);
+            background: black;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        .video-feed { width: 100%; height: 100%; object-fit: cover; }
+        
+        /* HUD CORNERS (Visual Candy) */
+        .corner {
+            position: absolute;
+            width: 30px; height: 30px;
+            border-color: var(--primary);
+            border-style: solid;
+            transition: 0.3s;
+        }
+        .tl { top: 10px; left: 10px; border-width: 3px 0 0 3px; }
+        .tr { top: 10px; right: 10px; border-width: 3px 3px 0 0; }
+        .bl { bottom: 10px; left: 10px; border-width: 0 0 3px 3px; }
+        .br { bottom: 10px; right: 10px; border-width: 0 3px 3px 0; }
+
+        /* --- INTEL PANEL (RIGHT SIDE) --- */
+        .intel-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Fake System Stats */
+        .stats-box {
+            border: 1px solid var(--primary);
+            padding: 15px;
+            background: var(--glass);
+        }
+        .stat-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .bar-container { width: 60%; background: #333; height: 10px; }
+        .bar-fill { height: 100%; background: var(--primary); width: 40%; animation: fluctuate 2s infinite; }
+
+        /* Alert Log */
+        .log-container {
+            flex-grow: 1;
+            border: 1px solid var(--primary);
+            padding: 10px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.5);
+        }
+        .log-title { border-bottom: 1px solid var(--primary); margin-bottom: 10px; font-weight: bold; }
+        
+        /* Alert Cards */
+        .alert-card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 0, 60, 0.2);
+            border-left: 4px solid var(--danger);
+            padding: 10px;
+            margin-bottom: 8px;
+            animation: slideIn 0.5s ease-out;
+        }
+        .thumb { width: 60px; height: 40px; object-fit: cover; border: 1px solid var(--danger); }
+        .alert-text { font-size: 0.8em; color: #fff; }
+
+        /* --- ANIMATIONS --- */
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        @keyframes fluctuate { 0% { width: 40%; } 50% { width: 70%; } 100% { width: 30%; } }
+        @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* RED ALERT MODE CLASS */
+        body.red-alert {
+            --primary: #ff003c;
+            --glass: rgba(255, 0, 60, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="grid-container">
+        <div class="header">
+            <div>
+                <h1>SENTINEL<span style="color:white">-AI</span></h1>
+                <small>SYSTEM INTEGRITY: 100% | CONNECTED TO: CLOUD</small>
+            </div>
+
+            <div>
+                <button onclick="useLive()">LIVE</button>
+                <button onclick="uploadVideo()">UPLOAD</button>
+                <input type="file" id="videoInput" accept="video/*" hidden>
+            </div>
+        </div>
+
+
+        <div class="video-panel">
+            <div id="upload-status"
+                style="
+                    position:absolute;
+                    bottom:15px;
+                    left:15px;
+                    padding:8px 14px;
+                    background:rgba(0,0,0,0.6);
+                    border:1px solid var(--primary);
+                    display:none;
+                    font-size:0.8em;
+                ">
+                ⏳ PROCESSING VIDEO...
+            </div>
+
+            <div class="corner tl"></div><div class="corner tr"></div>
+            <div class="corner bl"></div><div class="corner br"></div>
+            <img src="{{ url_for('video_feed') }}" class="video-feed">
+        </div>
+
+        <div class="intel-panel">
+            
+            <div class="stats-box">
+                <div class="stat-row">
+                    <span>CPU LOAD</span>
+                    <div class="bar-container"><div class="bar-fill" style="width:45%"></div></div>
+                </div>
+                <div class="stat-row">
+                    <span>MEMORY</span>
+                    <div class="bar-container"><div class="bar-fill" style="width:62%; animation-delay: 0.5s"></div></div>
+                </div>
+                <div class="stat-row">
+                    <span>NETWORK</span>
+                    <div class="bar-container"><div class="bar-fill" style="width:88%; animation-delay: 1s"></div></div>
+                </div>
+            </div>
+
+            <div class="log-container">
+                <div class="log-title">>> THREAT LOG</div>
+                <div id="alert-list">
+                    </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const alertList = document.getElementById("alert-list");
+        const body = document.body;
+
+        const source = new EventSource("/alerts/stream");
+
+        source.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            console.log("ALERT:", data);
+
+            // Red alert mode
+            body.classList.add("red-alert");
+            setTimeout(() => body.classList.remove("red-alert"), 15000);
+
+            // Fetch alerts ONLY when alert occurs
+            fetch("/get_alerts")
+                .then(res => res.json())
+                .then(files => {
+                    alertList.innerHTML = "";
+                    files.forEach(file => {
+                        const div = document.createElement("div");
+                        div.className = "alert-card";
+                        div.innerHTML = `
+                            <img src="/captures/${file}" class="thumb">
+                            <div class="alert-text">
+                                <strong>THREAT DETECTED</strong><br>
+                                FILE: ${file}
+                            </div>
+                        `;
+                        alertList.appendChild(div);
+                    });
+                });
+        };
+    </script>
+
+
+    <script>
+        const statusBox = document.getElementById("upload-status");
+
+        function useLive() {
+            statusBox.style.display = "none";
+            fetch("/use_live");
+        }
+
+        function uploadVideo() {
+            document.getElementById("videoInput").click();
+        }
+
+        document.getElementById("videoInput").addEventListener("change", async () => {
+            const file = videoInput.files[0];
+            if (!file) return;
+
+            statusBox.innerText = "⬆ UPLOADING VIDEO...";
+            statusBox.style.display = "block";
+
+            const formData = new FormData();
+            formData.append("video", file);
+
+            await fetch("/upload", {
+                method: "POST",
+                body: formData
+            });
+
+            statusBox.innerText = "🧠 ANALYZING FOOTAGE...";
+        });
+    </script>
+
+
+
+</body>
+</html>

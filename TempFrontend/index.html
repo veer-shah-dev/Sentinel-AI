@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel Control Center</title>
+  <link rel="stylesheet" href="/temp-frontend/styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="hero card">
+      <div>
+        <p class="eyebrow">Sentinel AI</p>
+        <h1>Security Analysis Console</h1>
+        <p class="subtitle">Analyze uploaded videos or monitor live CCTV streams from URL/RTSP with real-time threat events.</p>
+      </div>
+      <div class="hero-meta">
+        <span class="badge">API v1</span>
+        <span class="badge" id="clockBadge">--:--:--</span>
+      </div>
+    </header>
+
+    <section class="tabs card">
+      <button type="button" class="tab-btn active" data-tab-target="videoTab">Video Analysis</button>
+      <button type="button" class="tab-btn" data-tab-target="liveTab">Live CCTV</button>
+    </section>
+
+    <section id="videoTab" class="tab-panel active">
+      <section class="card">
+        <h2>Upload and Analyze</h2>
+        <form id="analysisForm" class="grid-form">
+          <label class="field span-2">
+            <span>Video File</span>
+            <input id="videoInput" name="video" type="file" accept="video/*" required />
+          </label>
+
+          <fieldset class="field span-2">
+            <legend>Detections</legend>
+            <div class="toolbar-row">
+              <button type="button" class="secondary" data-detection-group="video" data-action="all">Select All</button>
+              <button type="button" class="secondary" data-detection-group="video" data-action="none">Clear</button>
+            </div>
+            <div class="checks" id="videoDetections"></div>
+          </fieldset>
+
+          <label class="field">
+            <span>Frame Sample FPS</span>
+            <input id="sampleFps" type="number" min="0.2" step="0.1" value="2.0" />
+          </label>
+
+          <label class="field">
+            <span>Crowd Min People</span>
+            <input id="crowdMinPeople" type="number" min="2" step="1" value="3" />
+          </label>
+
+          <label class="field">
+            <span>Crowd Duration (sec)</span>
+            <input id="crowdDurationSec" type="number" min="0.5" step="0.1" value="2.0" />
+          </label>
+
+          <label class="field">
+            <span>No Person Duration (sec)</span>
+            <input id="noPersonDurationSec" type="number" min="0.5" step="0.1" value="5.0" />
+          </label>
+
+          <label class="field">
+            <span>Restricted Loiter Duration (sec)</span>
+            <input id="restrictedLoiterDurationSec" type="number" min="0.5" step="0.1" value="3.0" />
+          </label>
+
+          <details class="field span-2 collapsible">
+            <summary>Advanced: Restricted Areas and Callback</summary>
+            <label class="field">
+              <span>Restricted Areas JSON</span>
+              <textarea id="videoRestrictedAreas" rows="4" placeholder='[{"id":"vault","polygon":[[0.1,0.1],[0.8,0.1],[0.8,0.8],[0.1,0.8]]}]'></textarea>
+            </label>
+            <label class="field">
+              <span>Callback URL</span>
+              <input id="videoCallbackUrl" type="url" placeholder="https://example.com/webhook" />
+            </label>
+          </details>
+
+          <div class="actions span-2">
+            <button id="submitBtn" type="submit">Analyze Video</button>
+            <button id="videoResetBtn" type="button" class="secondary">Reset</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card status-card">
+        <h2>Video Analysis Status</h2>
+        <p id="statusText">Idle</p>
+      </section>
+
+      <section class="card analysis-layout">
+        <div class="video-column">
+          <div class="video-toolbar">
+            <label>
+              <input id="bboxToggle" type="checkbox" checked />
+              Show bounding boxes
+            </label>
+          </div>
+          <div class="video-stage">
+            <video id="videoPlayer" controls playsinline></video>
+            <canvas id="bboxOverlay"></canvas>
+          </div>
+          <div class="timeline-wrap">
+            <div class="timeline-header">
+              <span>Detected Events Timeline</span>
+              <span id="timelineHint">No events yet</span>
+            </div>
+            <div id="timelineMarkers" class="timeline-markers"></div>
+          </div>
+        </div>
+
+        <aside class="event-column">
+          <h2>Detected Events</h2>
+          <div id="eventList" class="event-list">
+            <p class="empty-state">Run analysis to view event details.</p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="card">
+        <h2>Video API Response</h2>
+        <pre id="jsonOutput">{}</pre>
+      </section>
+    </section>
+
+    <section id="liveTab" class="tab-panel">
+      <section class="card">
+        <h2>Live Stream Monitoring</h2>
+        <form id="liveForm" class="grid-form">
+          <label class="field span-2">
+            <span>Stream URL / RTSP</span>
+            <input id="liveSourceUrl" type="text" placeholder="rtsp://user:pass@ip:554/stream1" required />
+          </label>
+
+          <fieldset class="field span-2">
+            <legend>Detections</legend>
+            <div class="toolbar-row">
+              <button type="button" class="secondary" data-detection-group="live" data-action="all">Select All</button>
+              <button type="button" class="secondary" data-detection-group="live" data-action="none">Clear</button>
+              <button type="button" class="secondary" id="livePresetSecurity">Security Preset</button>
+            </div>
+            <div class="checks" id="liveDetections"></div>
+          </fieldset>
+
+          <label class="field">
+            <span>Frame Sample FPS</span>
+            <input id="liveSampleFps" type="number" min="0.5" step="0.1" value="2.0" />
+          </label>
+
+          <label class="field">
+            <span>Event Cooldown (sec)</span>
+            <input id="liveEventCooldown" type="number" min="0" step="0.1" value="1.5" />
+          </label>
+
+          <label class="field">
+            <span>Crowd Min People</span>
+            <input id="liveCrowdMinPeople" type="number" min="2" step="1" value="3" />
+          </label>
+
+          <label class="field">
+            <span>Crowd Duration (sec)</span>
+            <input id="liveCrowdDurationSec" type="number" min="0.5" step="0.1" value="2.0" />
+          </label>
+
+          <label class="field">
+            <span>No Person Duration (sec)</span>
+            <input id="liveNoPersonDurationSec" type="number" min="0.5" step="0.1" value="5.0" />
+          </label>
+
+          <label class="field">
+            <span>Restricted Loiter Duration (sec)</span>
+            <input id="liveRestrictedLoiterDurationSec" type="number" min="0.5" step="0.1" value="3.0" />
+          </label>
+
+          <details class="field span-2 collapsible">
+            <summary>Advanced: Areas, Callback, and Headers</summary>
+            <label class="field">
+              <span>Restricted Areas JSON</span>
+              <textarea id="liveRestrictedAreas" rows="4" placeholder='[{"id":"gate","polygon":[[0.2,0.2],[0.7,0.2],[0.7,0.8],[0.2,0.8]]}]'></textarea>
+            </label>
+            <label class="field">
+              <span>Callback URL</span>
+              <input id="liveCallbackUrl" type="url" placeholder="https://example.com/webhook" />
+            </label>
+            <label class="field">
+              <span>Callback Secret</span>
+              <input id="liveCallbackSecret" type="text" placeholder="optional" />
+            </label>
+            <label class="field">
+              <span>Callback Headers JSON</span>
+              <textarea id="liveCallbackHeaders" rows="3" placeholder='{"X-Api-Key":"token"}'></textarea>
+            </label>
+          </details>
+
+          <div class="actions span-2">
+            <button id="liveStartBtn" type="submit">Start Monitoring</button>
+            <button id="liveStopBtn" type="button" class="danger" disabled>Stop Monitoring</button>
+            <label class="inline-check">
+              <input id="liveAutoScroll" type="checkbox" checked />
+              Auto-scroll events
+            </label>
+            <label class="inline-check">
+              <input id="liveSoundAlert" type="checkbox" />
+              Sound alert
+            </label>
+          </div>
+        </form>
+      </section>
+
+      <section class="card status-grid">
+        <div>
+          <h2>Live Session</h2>
+          <p id="liveStatusText">Idle</p>
+        </div>
+        <div class="stats-grid">
+          <div class="stat"><span>Stream ID</span><strong id="liveStreamId">-</strong></div>
+          <div class="stat"><span>Status</span><strong id="liveSessionStatus">-</strong></div>
+          <div class="stat"><span>Frames</span><strong id="liveFrames">0</strong></div>
+          <div class="stat"><span>Events</span><strong id="liveEventsCount">0</strong></div>
+        </div>
+      </section>
+
+      <section class="card live-layout">
+        <aside>
+          <h2>Real-Time Events</h2>
+          <div id="liveEventList" class="event-list">
+            <p class="empty-state">Start a live session to receive events.</p>
+          </div>
+        </aside>
+        <div>
+          <h2>Latest Event Preview</h2>
+          <div class="live-preview">
+            <img id="livePreviewImage" alt="Latest event screenshot" />
+            <div id="livePreviewMeta" class="live-preview-meta">No event yet</div>
+          </div>
+          <p class="hint">Browser cannot play RTSP directly. This panel shows event screenshots captured by the backend.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Live API Response</h2>
+        <pre id="liveJsonOutput">{}</pre>
+      </section>
+    </section>
+  </main>
+
+  <script src="/temp-frontend/app.js"></script>
+</body>
+</html>
